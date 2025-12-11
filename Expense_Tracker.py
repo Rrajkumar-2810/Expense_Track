@@ -1,4 +1,6 @@
 import sqlite3
+from tkinter import *
+from tkinter import ttk, messagebox
 from datetime import date
 
 #Connect to SQLite
@@ -12,34 +14,53 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS expenses(
                category TEXT,
                amount REAL,
                description TEXT)''')
-
 conn.commit()
+#Functions
 
 def add_expense():
-    category = input("Enter category (food/Travel/Shopping/etc): ")
-    amount = input("Enter the amount: ")
-    description = input("Enter description: ")
+    category = category_entry.get()
+    amount = amount_entry.get()
+    description = desc_entry.get()
     today = date.today().strftime("%d-%m-%Y") #Gets today's date and formats it into a string
 
-    cursor.execute("INSERT INTO expenses (date, category, amount, description), VALUES(?,?,?,?)",
+    if category == "" or amount == "":
+        messagebox.showwarning("Input Error", "Please input all fields!")
+        return
+    
+    try:
+        cursor.execute("INSERT INTO expenses (date, category, amount, description), VALUES(?,?,?,?)",
                    (today, category, amount, description))
-    conn.commit()
-    print("Expense added Succesfully!\n")
+        conn.commit()
+        category
+        messagebox.showinfo("Success", "Expense added")
+        show_expenses()
+        category_entry.delete(0, END)
+        amount_entry.delete(0,END)
+        desc_entry.delete(0,END)
+    except Exception as e:
+        messagebox.showerror("Error", str(e))
 
-def view_expenses():
+def show_expenses():
+    for row in tree.get_children():
+        tree.delete(row)
     cursor.execute("SELECT * FROM expenses")
     rows = cursor.fetchall()
-    print("\n--- All expenses ---")
     for row in rows:
-        print(f"ID: {row[0]} | Date: {row[1]} | Category: {row[2]} | Amount: {row[3]} | Note: {row[4]}")
-    print()
+        tree.insert("", END, values=row)
 
 def delete_expenses():
-    expense_id = input("Enter the expense_id: ")
+    selected = tree.selection()
+    if not selected:
+        messagebox.showwarning("Warning", "Select a record to delete")
+        return
+    item = tree.item(selected[0])  
+    expense_id = item['values'][0]
     cursor.execute("DELETE FROM expenses WHERE id=?", (expense_id,))
     conn.commit()
-    print("Expense Removed.\n")
+    messagebox.showinfo("Deleted", "Expense removed succesfully")
+    show_expenses()
 
+'''
 def view_summary():
     cursor.execute("SELECT category, SUM(amount) FROM expenses GROUP BY category")
     rows = cursor.fetchall()
@@ -49,30 +70,53 @@ def view_summary():
         print("f{row[0]} = ₹{row[1]}")
         print(f"Total Spent: ₹{total}\n")
 
-def main():
-    while True:
-        print("--- Expense Tracker ---")
-        print("1. Add Expense")
-        print("2. View Expense")
-        print("3. Delete Expense")
-        print("4. View Summary")
-        print("5.Exit")
-
-        choice = input("Enter choice: ")
-        if choice == '1':
-            add_expense
-        if choice == '2':
-            view_expenses
-        if choice == '3':
-            delete_expenses
-        if choice == '4':
-            view_summary
-        if choice == '5':
-            print("Goodbye 👋")
-            break
-        else:
-            print("Invalid choice. Try again.\n")
 
 if __name__ == "_main_":
     main()
     conn.close()
+'''
+
+#UI
+root = Tk()
+root.title("Expense Tracker")
+root.geometry("700x300")
+root.config(bg="#f2f2f2")
+
+#Input Frame
+input_frame = Frame(root, bg="#f2f2f2")
+input_frame.pack(pady=10)
+
+Label(input_frame, text="Category:", bg="#f2f2f2").grid(row=0, column=0, padx=5, pady=5)
+category_entry = Entry(input_frame, width=20)
+category_entry.grid(row=0, column=1, padx=5)
+
+Label(input_frame, text="Amount:", bg="#f2f2f2").grid(row=0, column=2, padx=5, pady=5)
+amount_entry = Entry(input_frame, width=20)
+amount_entry.grid(row=0, column=3, padx=5)
+
+Label(input_frame, text="Description", bg="#f2f2f2").grid(row=1, column=0, padx=5, pady=5)
+desc_entry = Entry(input_frame, width=50)
+desc_entry.grid(row=1, column=1, columnspan=3, padx=5)
+
+Button(input_frame, text="Add Expense", command=add_expense, bg="#4CAF50", fg="white").grid(row=2, column=0, columnspan=4, pady=10)
+
+#Treeview (Table)
+tree_frame = Frame(root)
+tree_frame.pack(pady=10)
+
+columns = ("ID", "Date", "Category", "Amount", "Description")
+tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=10)
+for col in columns:
+    tree.heading(col, text=col)
+    tree.column(col, width=120)
+
+tree.pack()
+
+#Delete Button
+Button(root, text="Delete Selected", command=delete_expenses, bg="#f44336", fg="white").pack(pady=10)
+
+#Show data on startup
+show_expenses()
+
+root.mainloop()
+conn.close()
